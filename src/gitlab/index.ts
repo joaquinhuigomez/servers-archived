@@ -328,7 +328,16 @@ async function searchProjects(
     throw new Error(`GitLab API error: ${response.statusText}`);
   }
 
-  const projects = await response.json();
+  const data: unknown = await response.json();
+  // GitLab API may return an array of projects directly or, on some
+  // self-hosted / Enterprise instances, an object wrapper.  Guard
+  // against both cases so `.map()` inside Zod validation never
+  // receives `undefined`.
+  const projects = Array.isArray(data)
+    ? data
+    : (typeof data === "object" && data !== null
+        ? ((data as Record<string, unknown>).items ?? (data as Record<string, unknown>).projects ?? [])
+        : []);
   return GitLabSearchResponseSchema.parse({
     count: parseInt(response.headers.get("X-Total") || "0"),
     items: projects
